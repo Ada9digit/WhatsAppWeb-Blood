@@ -65,7 +65,7 @@ The menu links use a `whatsappweb-blood:` link type registered for the current u
 - **No ban guarantee.** It loads the official web client and automates nothing, which keeps the risk low, but nobody can promise an account will never be restricted. Do not use it with bots or bulk-messaging tools.
 - **Memory.** WhatsApp Web itself is heavy: expect roughly 0.7 to 1 GB while the window is open, most of it the page's own process. The program asks WebView2 to use less while the window is minimized.
 - **Downloads** go to the default Windows Downloads folder; there is no option to change it. The updater replaces only the program, not `WebView2Loader.dll` (re-run the install line if it ever changes).
-- **Pre-alpha toolchain.** Blood 0.0.23 is pre-alpha; the program works around its gaps with a small C file (`wv2.c`) for the window.
+- **Pre-alpha toolchain.** Blood 0.0.26 is pre-alpha; the program works around its gaps with a small C file (`wv2.c`) for the window.
 
 ## Coming from an older version
 
@@ -73,7 +73,7 @@ Older builds started a browser and wrote a browser extension and helper scripts.
 
 ## Build
 
-`blood build` (Blood 0.0.23), tests with `blood test`. CI (Windows) downloads the WebView2 header and loader from the Microsoft.Web.WebView2 NuGet package, builds, puts the logo into the program, and commits the program, `WebView2Loader.dll` and an `.info` checksum file into `app/bin/`; the `update` command reads those. The earlier Rust version is in the history, last at commit `13c3e70`.
+`blood build` (Blood 0.0.26), tests with `blood test`. CI (Windows) downloads the WebView2 header and loader from the Microsoft.Web.WebView2 NuGet package, builds, puts the logo into the program, and commits the program, `WebView2Loader.dll` and an `.info` checksum file into `app/bin/`; the `update` command reads those. The earlier Rust version is in the history, last at commit `13c3e70`.
 
 ## License
 

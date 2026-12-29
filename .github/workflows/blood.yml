@@ -21,7 +21,7 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
-          ./install.ps1 -Version 0.0.23
+          ./install.ps1 -Version 0.0.26
           "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
       - name: Get the WebView2 header and loader (NuGet Microsoft.Web.WebView2)
         run: |

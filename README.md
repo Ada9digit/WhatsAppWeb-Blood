@@ -17,7 +17,7 @@
 
 - **A real app, not a browser tab.** Its own window, its own taskbar icon, no browser started or needed. It hosts Microsoft WebView2, the engine already in Windows.
 - **Privacy at a glance.** Blur contact names and photos, images and videos, message previews, the open chat and your camera background. Hover over a blurred item to reveal it.
-- **Several accounts.** Each account has its own sign-in in its own folder; open another from the menu.
+- **Several accounts.** Each account has its own sign-in in its own folder; switching from the menu closes the current window, so only one account runs.
 - **A call window you can put anywhere.** Frameless, always on top, not snapped by Windows: drag it to any edge, even partly off the screen.
 - **Follows Windows.** The title bar is dark or light like your system.
 - **Small and checkable.** One program plus `WebView2Loader.dll`. Updates are checked against a SHA-256 file.
@@ -46,15 +46,14 @@ Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood`. To remove everything, 
 
 ## The menu
 
-The gear at the top left of the page opens it.
+The logo button on the left rail opens it; the round initial below it jumps to the account list.
 
 | Section | What it does |
 |---|---|
 | **Blur** | Contact names, photos, images and videos, message previews, the open chat, camera background (applies when a call starts) |
-| **Window** | Reload |
 | **Calls** | The call opens in its own window. "Always on top" and "Frameless" (drag the top strip) are on by default and apply live. Camera, microphone and notifications are allowed without asking each time |
-| **Accounts** | Open another account, add one, open the folder |
-| **Help** | Version, check and update now |
+| **Accounts** | Switch account (closes the current one), add one, open the folder |
+| **App** | Reload, version, check and update now |
 
 The menu links use a `whatsappweb-blood:` link type registered for the current user (no admin needed).
 

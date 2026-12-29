@@ -60,11 +60,11 @@
   function installCss() {
     try {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(css);
+      sheet.replaceSync(css + PANEL_CSS);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     } catch (_) {
       const style = document.createElement("style");
-      style.textContent = css;
+      style.textContent = css + PANEL_CSS;
       (document.head || document.documentElement).append(style);
     }
   }
@@ -139,73 +139,212 @@
     return out;
   }
 
-  // Settings panel: a small gear at the bottom left.
+  // Settings panel: opened by our logo. Material 3 Expressive look; colours come from the logo (green + amber).
+  // No innerHTML: WhatsApp Web enforces Trusted Types.
+  const PANEL_CSS = `
+    #war-acc{position:fixed;left:13px;bottom:104px;width:38px;height:38px;z-index:2147483647;border:2px solid #f5a623;padding:0;margin:0;border-radius:50%;background:#006c47;color:#fff;font:700 15px "Segoe UI",system-ui,sans-serif;text-transform:uppercase;cursor:pointer;transition:transform .35s cubic-bezier(.34,1.8,.5,1)}
+    #war-acc:hover{transform:scale(1.1)}
+    #war-gear{position:fixed;left:13px;bottom:150px;width:38px;height:38px;z-index:2147483647;border:0;padding:0;margin:0;border-radius:13px;background:transparent;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:transform .35s cubic-bezier(.34,1.8,.5,1),border-radius .25s}
+    #war-gear img{display:block;width:100%;height:100%;border-radius:inherit}
+    #war-gear:hover{transform:scale(1.12)}
+    #war-gear[aria-expanded="true"]{border-radius:50%}
+    #war-panel{--bg:#eef5ef;--card:#ffffff;--on:#161d19;--mut:#526057;--pri:#006c47;--onpri:#ffffff;--tone:#cdebd9;--ontone:#00391f;--out:#718078;--track:#dbe5dd;--acc:#ffddb0;--onacc:#4a2c00;
+      position:fixed;left:70px;bottom:8px;width:344px;max-width:calc(100vw - 80px);max-height:calc(100vh - 16px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;z-index:2147483647;padding:12px;border-radius:32px;background:var(--bg);color:var(--on);font:400 13px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;text-align:left;box-shadow:0 18px 50px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.2);transform-origin:bottom left;animation:war-in .42s cubic-bezier(.34,1.45,.5,1)}
+    #war-panel.war-dark{--bg:#101713;--card:#1c2620;--on:#e0ebe3;--mut:#9fb0a5;--pri:#4fe09a;--onpri:#003821;--tone:#0f5134;--ontone:#b8f5d2;--out:#83938a;--track:#2e3a33;--acc:#5c3d00;--onacc:#ffddb0}
+    #war-panel[hidden]{display:none}
+    :where(#war-panel) *{box-sizing:border-box;margin:0}
+    #war-panel svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    #war-panel button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left}
+    #war-panel a{text-decoration:none;color:inherit;cursor:pointer}
+    #war-panel :focus-visible,#war-gear:focus-visible,#war-acc:focus-visible{outline:2px solid #f5a623;outline-offset:2px}
+    .war-head{display:flex;align-items:center;gap:12px;padding:4px 4px 12px}
+    .war-head img{width:52px;height:52px;border-radius:16px;flex:none}
+    .war-name{font:700 17px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.01em}
+    .war-sub{color:var(--mut);font-size:12px}
+    #war-panel .war-x{margin-left:auto;width:36px;height:36px;border-radius:18px;display:grid;place-items:center;background:var(--card);flex:none;transition:border-radius .2s}
+    #war-panel .war-x:hover{border-radius:12px}
+    .war-hero{background:linear-gradient(135deg,#006b45,#1fb863);color:#fff;border-radius:28px;padding:16px}
+    .war-hero-t{font:700 22px/1.15 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+    .war-hero-s{opacity:.9;font-size:12px;margin-top:2px}
+    .war-meter{display:flex;gap:4px;margin:12px 0}
+    .war-meter i{height:8px;flex:1;border-radius:4px;background:rgba(255,255,255,.3);transition:background .25s,flex-grow .4s cubic-bezier(.34,1.6,.5,1)}
+    .war-meter i.on{background:#ffc25c;flex-grow:1.7}
+    #war-panel .war-all{display:block;width:100%;height:44px;border-radius:22px;background:#fff;color:#00472d;font-weight:700;text-align:center;transition:border-radius .25s,transform .25s cubic-bezier(.34,1.8,.5,1)}
+    #war-panel .war-all:hover{border-radius:14px}
+    #war-panel .war-all:active{transform:scale(.96)}
+    .war-label{margin:16px 12px 6px!important;color:var(--pri);font-weight:700;font-size:12px}
+    .war-group{display:flex;flex-direction:column;gap:3px;border-radius:24px;overflow:hidden}
+    #war-panel .war-row{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 12px;background:var(--card);border-radius:6px}
+    #war-panel .war-row:hover{background:color-mix(in srgb,var(--card),var(--pri) 9%)}
+    #war-panel .war-group .war-row:focus-visible{outline-offset:-3px}
+    .war-ic{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:var(--track);color:var(--mut);flex:none;transition:border-radius .35s cubic-bezier(.34,1.8,.5,1),background .2s}
+    [aria-checked="true"] .war-ic{border-radius:19px;background:var(--tone);color:var(--ontone)}
+    .war-txt{flex:1;min-width:0}
+    .war-t{display:block;font-weight:600}
+    .war-d{display:block;color:var(--mut);font-size:11.5px}
+    .war-sw{position:relative;width:48px;height:28px;border-radius:14px;border:2px solid var(--out);background:var(--track);flex:none;transition:background .2s,border-color .2s}
+    .war-sw b{position:absolute;top:5px;left:5px;width:14px;height:14px;border-radius:7px;background:var(--out);display:grid;place-items:center;transition:all .35s cubic-bezier(.34,1.7,.5,1)}
+    .war-sw b svg{width:14px!important;height:14px!important;stroke-width:3!important;opacity:0}
+    [aria-checked="true"] .war-sw{background:var(--pri);border-color:var(--pri)}
+    [aria-checked="true"] .war-sw b{top:2px;left:22px;width:20px;height:20px;border-radius:10px;background:var(--onpri);color:var(--pri)}
+    [aria-checked="true"] .war-sw b svg{opacity:1}
+    .war-av{width:38px;height:38px;border-radius:19px;display:grid;place-items:center;background:var(--track);font-weight:700;flex:none;text-transform:uppercase}
+    .war-me .war-av{border-radius:13px;background:var(--acc);color:var(--onacc)}
+    .war-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px!important}
+    #war-panel .war-btn{display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 40%;height:44px;border-radius:22px;background:var(--tone);color:var(--ontone);font-weight:600;transition:border-radius .25s}
+    #war-panel .war-btn:hover{border-radius:14px}
+    #war-panel .war-btn.war-fill{background:var(--pri);color:var(--onpri);flex-basis:100%}
+    @keyframes war-in{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion:reduce){#war-panel,#war-panel *,#war-gear,#war-acc{animation:none!important;transition:none!important}}
+  `;
+  const ICONS = {
+    contactNames: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 20c1-4 4-6 8-6s7 2 8 6",
+    contactPhotos: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6.5 18c1.5-2 3.3-3 5.5-3s4 1 5.5 3",
+    media: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M4 17l5-5 4 4 3-3 4 4 M15 9h.01",
+    messagePreview: "M4 6h16 M4 12h11 M4 18h14",
+    inChatMessages: "M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z M8 10h8 M8 13h5",
+    blurBg: "M4 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M15 11l6-3v8l-6-3",
+    top: "M12 20V8 M6 13l6-6 6 6 M5 4h14",
+    frame: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M4 9h16",
+    add: "M12 5v14 M5 12h14",
+    folder: "M4 6h5l2 2h9v11H4z",
+    reload: "M20 12a8 8 0 1 1-2.5-5.8 M20 4v5h-5",
+    info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01",
+    update: "M12 4v11 M7 11l5 5 5-5 M5 20h14",
+    close: "M6 6l12 12 M18 6L6 18",
+    check: "M5 12l5 5 9-10"
+  };
+  const DESC = {
+    contactNames: "Chat list and chat header",
+    contactPhotos: "Avatars, hover to peek",
+    media: "Photos, videos, documents",
+    messagePreview: "Last message in the list",
+    inChatMessages: "Text bubbles, hover to read"
+  };
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const icon = name => {
+    const NS = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", ICONS[name]);
+    s.append(p);
+    return s;
+  };
+  const logoImg = () => { const i = el("img"); i.src = ICON; i.alt = ""; return i; };
+  const lead = (name) => { const b = el("span", "war-ic"); b.append(icon(name)); return b; };
+  const texts = (title, desc) => {
+    const t = el("span", "war-txt");
+    t.append(el("span", "war-t", title));
+    if (desc) t.append(el("span", "war-d", desc));
+    return t;
+  };
+  const toggle = (name, title, desc, on, change) => {
+    const row = el("button", "war-row");
+    row.type = "button"; row.dataset.key = name;
+    row.setAttribute("role", "switch"); row.setAttribute("aria-checked", String(!!on));
+    const sw = el("span", "war-sw"); const thumb = el("b"); thumb.append(icon("check")); sw.append(thumb);
+    row.append(lead(name), texts(title, desc), sw);
+    row.onclick = () => {
+      const v = row.getAttribute("aria-checked") !== "true";
+      row.setAttribute("aria-checked", String(v));
+      change(v);
+    };
+    return row;
+  };
+  const action = (name, text, href, cls) => {
+    const a = el("a", "war-btn" + (cls ? " " + cls : ""));
+    a.href = href;
+    a.append(icon(name), document.createTextNode(text));
+    return a;
+  };
+  const section = (box, title) => {
+    box.append(el("div", "war-label", title));
+    const g = el("div", "war-group");
+    box.append(g);
+    return g;
+  };
+
+  let closeWired = false;
   function panel() {
     if (document.getElementById("war-gear") || !document.body) return;
-    const gear = document.createElement("button");
-    gear.id = "war-gear";
-    gear.textContent = "\u2699";
-    gear.title = "Privacy settings";
-    gear.style.cssText = "position:fixed;left:76px;top:4px;width:22px;height:22px;z-index:2147483647;border:0;border-radius:11px;background:rgba(0,0,0,.45);color:#fff;font-size:13px;line-height:22px;cursor:pointer;padding:0;opacity:.6;";
-    gear.onmouseenter = () => { gear.style.opacity = "1"; };
-    gear.onmouseleave = () => { gear.style.opacity = ".6"; };
-    const box = document.createElement("div");
-    box.id = "war-panel";
-    box.style.cssText = "max-height:80vh;overflow:auto;position:fixed;left:76px;top:30px;z-index:2147483647;display:none;padding:10px 12px;border-radius:10px;background:#202c33;color:#e9edef;font:13px/1.9 Segoe UI,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);";
-    for (const k of Object.keys(LABEL)) {
-      const row = document.createElement("label");
-      row.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
-      const cb = document.createElement("input");
-      cb.type = "checkbox"; cb.checked = !!cur[k]; cb.style.marginRight = "8px";
-      cb.onchange = () => { cur[k] = cb.checked; save(); apply(); };
-      row.append(cb, document.createTextNode(LABEL[k]));
-      box.append(row);
-    }
-    // App menu (Windows): accounts, reload, update, about. These open whatsappweb-blood: links handled by the program.
     const W = window.__WAR || {};
-    const link = (text, href) => {
-      const a = document.createElement("a");
-      a.textContent = text; a.href = href;
-      a.style.cssText = "display:block;color:#53bdeb;text-decoration:none;cursor:pointer;white-space:nowrap;";
-      a.onmouseenter = () => { a.style.textDecoration = "underline"; };
-      a.onmouseleave = () => { a.style.textDecoration = "none"; };
-      return a;
+    const gear = el("button");
+    gear.id = "war-gear"; gear.type = "button";
+    gear.title = "WhatsAppWeb-Blood settings";
+    gear.setAttribute("aria-label", gear.title); gear.setAttribute("aria-expanded", "false");
+    gear.append(logoImg());
+    const box = el("div");
+    box.id = "war-panel"; box.hidden = true;
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-label", gear.title);
+
+    let accLabel = null;
+    const head = el("div", "war-head");
+    const who = el("div");
+    who.append(el("div", "war-name", "WhatsAppWeb-Blood"),
+      el("div", "war-sub", [W.profile, W.version ? "build " + W.version : ""].filter(Boolean).join(" \u00b7 ") || "Settings"));
+    const x = el("button", "war-x"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.append(icon("close"));
+    head.append(logoImg(), who, x);
+
+    // Summary card: how many of the five chat blurs are on, and one button for all of them.
+    const keys = Object.keys(CLS);
+    const hero = el("div", "war-hero");
+    const ht = el("div", "war-hero-t"), hs = el("div", "war-hero-s"), meter = el("div", "war-meter");
+    const all = el("button", "war-all"); all.type = "button";
+    for (let i = 0; i < keys.length; i++) meter.append(el("i"));
+    hero.append(ht, hs, meter, all);
+    const refresh = () => {
+      const n = keys.filter(k => cur[k]).length;
+      ht.textContent = n === 0 ? "Privacy off" : n === keys.length ? "Fully private" : "Partly private";
+      hs.textContent = n + " of " + keys.length + " blurred";
+      all.textContent = n === keys.length ? "Show everything" : "Blur everything";
+      [...meter.children].forEach((m, i) => m.classList.toggle("on", i < n));
     };
-    const head = t => {
-      const h = document.createElement("div");
-      h.textContent = t; h.style.cssText = "margin-top:6px;font-weight:600;color:#8696a0;white-space:nowrap;";
-      return h;
+    box.append(head, hero);
+
+    const priv = section(box, "Blur");
+    for (const k of keys) priv.append(toggle(k, LABEL[k], DESC[k], cur[k], v => { cur[k] = v; save(); apply(); refresh(); }));
+    all.onclick = () => {
+      const v = !keys.every(k => cur[k]);
+      for (const k of keys) cur[k] = v;
+      priv.querySelectorAll("[role='switch']").forEach(r => r.setAttribute("aria-checked", String(v)));
+      save(); apply(); refresh();
     };
-    box.append(head("Window"));
-    const rl = link("Reload", "#"); rl.onclick = e => { e.preventDefault(); location.reload(); };
-    box.append(rl);
+
+    const calls = section(box, "Calls");
+    calls.append(toggle("blurBg", "Blur camera background", "Applies when a call starts", cur.blurBg, v => { cur.blurBg = v; save(); }));
     if (W.protocol) {
-      box.append(head("Calls"));
-      const trow = document.createElement("label");
-      trow.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
-      const tcb = document.createElement("input");
-      tcb.type = "checkbox"; tcb.checked = !!W.calltop; tcb.style.marginRight = "8px";
-      tcb.onchange = () => { location.href = "whatsappweb-blood:top/" + (tcb.checked ? "on" : "off"); };
-      trow.append(tcb, document.createTextNode("Call window always on top"));
-      box.append(trow);
-      const frow = document.createElement("label");
-      frow.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
-      const fcb = document.createElement("input");
-      fcb.type = "checkbox"; fcb.checked = !!W.callframe; fcb.style.marginRight = "8px";
-      fcb.onchange = () => { location.href = "whatsappweb-blood:frame/" + (fcb.checked ? "on" : "off"); };
-      frow.append(fcb, document.createTextNode("Frameless call window (drag the top strip)"));
-      box.append(frow);
-      box.append(head("Accounts"));
+      calls.append(toggle("top", "Keep call window on top", "", W.calltop, v => { location.href = "whatsappweb-blood:top/" + (v ? "on" : "off"); }));
+      calls.append(toggle("frame", "Frameless call window", "Drag it by the top strip", W.callframe, v => { location.href = "whatsappweb-blood:frame/" + (v ? "on" : "off"); }));
+
+      const acc = section(box, "Accounts");
+      accLabel = acc.previousSibling;
       for (const n of (W.accounts || [])) {
-        if (n === W.profile) { const t = document.createElement("div"); t.textContent = n + " (this window)"; t.style.whiteSpace = "nowrap"; box.append(t); }
-        else box.append(link("Open " + n, "whatsappweb-blood:account/" + encodeURIComponent(n)));
+        const me = n === W.profile;
+        const row = el(me ? "div" : "a", "war-row" + (me ? " war-me" : ""));
+        if (!me) row.href = "whatsappweb-blood:account/" + encodeURIComponent(n);
+        row.append(el("span", "war-av", n.slice(0, 1)), texts(n, me ? "Active now" : "Switch to this account"));
+        acc.append(row);
       }
-      box.append(link("Add account", "whatsappweb-blood:add"));
-      box.append(link("Open accounts folder", "whatsappweb-blood:folder"));
-      box.append(head("Help"));
-      box.append(link("About / version" + (W.version ? " (" + W.version + ")" : ""), "whatsappweb-blood:about"));
-      box.append(link("Check version and update now", "whatsappweb-blood:update"));
+      const ab = el("div", "war-btns");
+      ab.append(action("add", "Add account", "whatsappweb-blood:add"), action("folder", "Folder", "whatsappweb-blood:folder"));
+      box.append(ab);
     }
+
+    box.append(el("div", "war-label", "App"));
+    const app = el("div", "war-btns");
+    const rl = action("reload", "Reload", "#");
+    rl.onclick = e => { e.preventDefault(); location.reload(); };
+    app.append(rl);
+    if (W.protocol) app.append(action("info", "About", "whatsappweb-blood:about"), action("update", "Check for update", "whatsappweb-blood:update", "war-fill"));
+    box.append(app);
+    refresh();
+
     if (window.opener && W.native && !document.getElementById("war-drag")) {
       const d = document.createElement("div");
       d.id = "war-drag";
@@ -216,10 +355,49 @@
     }
     if (window.opener) {
       // Call window: same corner, clear of the call controls at the bottom.
-      gear.style.left = "6px"; box.style.left = "6px";
+      gear.style.cssText += "left:6px;top:4px;bottom:auto;width:28px;height:28px;";
+      box.style.cssText += "left:6px;top:36px;bottom:auto;max-height:calc(100vh - 44px);";
     }
-    gear.onclick = () => { box.style.display = box.style.display === "none" ? "block" : "none"; };
+    const show = open => {
+      if (open) {
+        // Follow WhatsApp's own theme, then the system's.
+        const c = document.body.classList;
+        box.classList.toggle("war-dark", c.contains("dark") || (!c.contains("light") && matchMedia("(prefers-color-scheme: dark)").matches));
+      }
+      box.hidden = !open;
+      gear.setAttribute("aria-expanded", String(open));
+    };
+    gear.onclick = () => { show(box.hidden); box.scrollTop = 0; };
+    // Account button: sits by WhatsApp's own profile button and opens the panel at the account list.
+    if (accLabel && !window.opener) {
+      const ab = el("button", "", (W.profile || "?").slice(0, 1));
+      ab.id = "war-acc"; ab.type = "button";
+      ab.title = "Accounts (" + (W.profile || "") + ")";
+      ab.setAttribute("aria-label", ab.title);
+      ab.onclick = () => {
+        show(box.hidden);
+        if (!box.hidden) box.scrollTop = accLabel.offsetTop - 12;
+      };
+      document.body.append(ab);
+    }
+    x.onclick = () => show(false);
     document.body.append(box, gear);
+    if (!closeWired) {
+      closeWired = true;
+      // Click outside or Escape closes the panel.
+      const shut = () => {
+        const b = document.getElementById("war-panel"), g = document.getElementById("war-gear");
+        if (b) b.hidden = true;
+        if (g) g.setAttribute("aria-expanded", "false");
+      };
+      document.addEventListener("pointerdown", e => {
+        if (!e.target.closest || !e.target.closest("#war-panel, #war-gear, #war-acc")) shut();
+      }, true);
+      document.addEventListener("keydown", e => {
+        const b = document.getElementById("war-panel");
+        if (e.key === "Escape" && b && !b.hidden) { e.stopPropagation(); shut(); }
+      }, true);
+    }
   }
 
   // The app window takes its taskbar and title-bar icon from the page icon: use our logo.

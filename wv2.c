@@ -248,6 +248,27 @@ static ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerVtbl add_
     add_done };
 static ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler add_handler = { &add_vtbl };
 
+/* Switching accounts keeps one account running: start the other one, then close this window (and its calls). */
+static int call_open(void) {
+    for (HWND h = NULL; (h = FindWindowExW(NULL, h, L"WhatsAppWebBloodCall", NULL)) != NULL;) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        if (pid == GetCurrentProcessId()) return 1;
+    }
+    return 0;
+}
+static void switch_account(LPCWSTR uri) {
+    if (call_open() && MessageBoxW(g_hwnd, L"A call window is open. Switching accounts closes it.", L"WhatsAppWeb-Blood",
+                                   MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK) return;
+    SHELLEXECUTEINFOW sx = {0};
+    sx.cbSize = sizeof sx;
+    sx.fMask = SEE_MASK_NOASYNC;   /* we exit right after: the launch must be finished first */
+    sx.lpVerb = L"open";
+    sx.lpFile = uri;
+    sx.nShow = SW_SHOWNORMAL;
+    if (ShellExecuteExW(&sx)) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+}
+
 /* menu links: whatsappweb-blood:... are cancelled here and opened through Windows (our registered link type) */
 HANDLER_BASICS(ICoreWebView2NavigationStartingEventHandler)
 static HRESULT STDMETHODCALLTYPE nav_start(ICoreWebView2NavigationStartingEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NavigationStartingEventArgs *args) {
@@ -256,7 +277,8 @@ static HRESULT STDMETHODCALLTYPE nav_start(ICoreWebView2NavigationStartingEventH
     if (SUCCEEDED(ICoreWebView2NavigationStartingEventArgs_get_Uri(args, &uri)) && uri) {
         if (_wcsnicmp(uri, L"whatsappweb-blood:", 18) == 0) {
             ICoreWebView2NavigationStartingEventArgs_put_Cancel(args, TRUE);
-            ShellExecuteW(NULL, L"open", uri, NULL, NULL, SW_SHOWNORMAL);
+            if (_wcsnicmp(uri + 18, L"account/", 8) == 0 || _wcsicmp(uri + 18, L"add") == 0) switch_account(uri);
+            else ShellExecuteW(NULL, L"open", uri, NULL, NULL, SW_SHOWNORMAL);
         }
         CoTaskMemFree(uri);
     }

@@ -4,6 +4,9 @@
   "use strict";
   if (window.top !== window) return; // the native host injects into every frame
   const KEY = "war-settings";
+  // WhatsApp removes window.localStorage later; keep our own reference from before its scripts run.
+  let LS = null;
+  try { LS = window.localStorage; } catch (_) {}
   const CLS = {
     contactNames: "war-hide-contact-names",
     contactPhotos: "war-hide-contact-photos",
@@ -20,9 +23,9 @@
     blurBg: "Blur camera background (when a call starts)"
   };
   let cur = {};
-  try { cur = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) { cur = {}; }
+  try { cur = JSON.parse(LS.getItem(KEY) || "{}") || {}; } catch (_) { cur = {}; }
   window.__war_cfg = cur;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch (_) {} };
+  const save = () => { try { LS.setItem(KEY, JSON.stringify(cur)); } catch (_) {} };
 
   const css = `
     html.war-hide-contact-names #pane-side [data-testid="cell-frame-title"],
@@ -148,6 +151,11 @@
     #war-gear img{display:block;width:100%;height:100%;border-radius:inherit}
     #war-gear:hover{transform:scale(1.12)}
     #war-gear[aria-expanded="true"]{border-radius:50%}
+    #war-pick{--card:#ffffff;--on:#161d19;--track:#dbe5dd;position:fixed;left:60px;bottom:96px;min-width:220px;max-width:300px;max-height:60vh;overflow:auto;z-index:2147483647;padding:6px;border-radius:22px;background:var(--card);color:var(--on);font:600 14px "Segoe UI",system-ui,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.38)}
+    #war-pick.war-dark{--card:#1c2620;--on:#e0ebe3;--track:#2e3a33}
+    #war-pick button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:7px 10px 7px 7px;border-radius:16px;cursor:pointer}
+    #war-pick button:hover,#war-pick button:focus-visible{background:var(--track)}
+    #war-pick .war-av{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;background:var(--track);text-transform:uppercase;flex:none}
     #war-panel{--bg:#eef5ef;--card:#ffffff;--on:#161d19;--mut:#526057;--pri:#006c47;--onpri:#ffffff;--tone:#cdebd9;--ontone:#00391f;--out:#718078;--track:#dbe5dd;--acc:#ffddb0;--onacc:#4a2c00;
       position:fixed;left:70px;bottom:8px;width:344px;max-width:calc(100vw - 80px);max-height:calc(100vh - 16px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;z-index:2147483647;padding:12px;border-radius:32px;background:var(--bg);color:var(--on);font:400 13px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;text-align:left;box-shadow:0 18px 50px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.2);transform-origin:bottom left;animation:war-in .42s cubic-bezier(.34,1.45,.5,1)}
     #war-panel.war-dark{--bg:#101713;--card:#1c2620;--on:#e0ebe3;--mut:#9fb0a5;--pri:#4fe09a;--onpri:#003821;--tone:#0f5134;--ontone:#b8f5d2;--out:#83938a;--track:#2e3a33;--acc:#5c3d00;--onacc:#ffddb0}
@@ -270,6 +278,81 @@
     return g;
   };
 
+  // The name people see on WhatsApp for the signed-in account; its number while the name is not loaded.
+  const myName = () => {
+    try {
+      const n = window.require("WAWebConnModel").Conn.pushname;
+      if (n) return String(n).trim();
+    } catch (_) {}
+    try {
+      const n = String(LS.getItem("me-display-name") || "").replace(/^"|"$/g, "").trim();
+      if (n) return n;
+    } catch (_) {}
+    return "";
+  };
+  const myNumber = () => {
+    try {
+      const w = String(LS.getItem("last-wid-md") || LS.getItem("last-wid") || "").replace(/^"/, "");
+      const m = /^(\d{6,})/.exec(w);
+      return m ? "+" + m[1] : "";
+    } catch (_) { return ""; }
+  };
+  const fallbackName = id => id === "default" ? "Account 1" : id;
+  const nameOf = id => {
+    const W = window.__WAR || {};
+    return (W.names && W.names[id]) || fallbackName(id);
+  };
+  const switchTo = id => { location.href = "whatsappweb-blood:account/" + encodeURIComponent(id); };
+
+  // Keep the button and lists showing the real account name, and tell the program once so other accounts can show it.
+  let reported = false;
+  function syncName() {
+    const W = window.__WAR || {};
+    if (window.opener || !W.profile) return;
+    const n = myName() || myNumber();
+    if (!n) return;
+    const changed = !W.names || W.names[W.profile] !== n;
+    W.names = W.names || {};
+    W.names[W.profile] = n;
+    const b = document.getElementById("war-acc");
+    if (b) {
+      const letter = Array.from(n.replace(/^\+/, ""))[0] || "?";
+      if (b.textContent !== letter) b.textContent = letter;
+      b.title = n;
+      b.setAttribute("aria-label", "Switch account, now " + n);
+    }
+    document.querySelectorAll("[data-war-name]").forEach(e => {
+      if (e.dataset.warName === W.profile && e.textContent !== n) e.textContent = n;
+    });
+    // Only a real name is stored; the number is just a stand-in until it loads.
+    if (changed && W.protocol && !reported && myName()) {
+      reported = true;
+      location.href = "whatsappweb-blood:name/" + encodeURIComponent(W.profile) + "/" + encodeURIComponent(n);
+    }
+  }
+
+  // The small "which account" list: only when there is more than one other account (or none yet).
+  function chooser() {
+    let m = document.getElementById("war-pick");
+    if (m) { m.remove(); return; }
+    const W = window.__WAR || {};
+    m = el("div"); m.id = "war-pick";
+    m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Switch account");
+    const c = document.body.classList;
+    if (c.contains("dark") || (!c.contains("light") && matchMedia("(prefers-color-scheme: dark)").matches)) m.className = "war-dark";
+    const item = (mark, label, run) => {
+      const b = el("button"); b.type = "button"; b.setAttribute("role", "menuitem");
+      b.append(el("span", "war-av", mark), el("span", "war-t", label));
+      b.onclick = run;
+      m.append(b);
+    };
+    for (const id of (W.accounts || [])) {
+      if (id !== W.profile) item(Array.from(nameOf(id).replace(/^\+/, ""))[0] || "?", nameOf(id), () => switchTo(id));
+    }
+    if ((W.accounts || []).length < 2) item("+", "Add account", () => { location.href = "whatsappweb-blood:add"; });
+    document.body.append(m);
+  }
+
   let closeWired = false;
   function panel() {
     if (document.getElementById("war-gear") || !document.body) return;
@@ -287,7 +370,7 @@
     const head = el("div", "war-head");
     const who = el("div");
     who.append(el("div", "war-name", "WhatsAppWeb-Blood"),
-      el("div", "war-sub", [W.profile, W.version ? "build " + W.version : ""].filter(Boolean).join(" \u00b7 ") || "Settings"));
+      el("div", "war-sub", [W.profile ? nameOf(W.profile) : "", W.version ? "build " + W.version : ""].filter(Boolean).join(" \u00b7 ") || "Settings"));
     const x = el("button", "war-x"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.append(icon("close"));
     head.append(logoImg(), who, x);
 
@@ -328,7 +411,9 @@
         const me = n === W.profile;
         const row = el(me ? "div" : "a", "war-row" + (me ? " war-me" : ""));
         if (!me) row.href = "whatsappweb-blood:account/" + encodeURIComponent(n);
-        row.append(el("span", "war-av", n.slice(0, 1)), texts(n, me ? "Active now" : "Switch to this account"));
+        const t = texts(nameOf(n), me ? "Active now" : "Switch to this account");
+        t.firstChild.dataset.warName = n;
+        row.append(el("span", "war-av", nameOf(n).slice(0, 1)), t);
         acc.append(row);
       }
       const ab = el("div", "war-btns");
@@ -368,15 +453,16 @@
       gear.setAttribute("aria-expanded", String(open));
     };
     gear.onclick = () => { show(box.hidden); box.scrollTop = 0; };
-    // Account button: sits by WhatsApp's own profile button and opens the panel at the account list.
+    // Account button: two accounts switch at once; more than that asks which one. It never opens the settings.
     if (accLabel && !window.opener) {
-      const ab = el("button", "", (W.profile || "?").slice(0, 1));
+      const ab = el("button", "", nameOf(W.profile).slice(0, 1));
       ab.id = "war-acc"; ab.type = "button";
-      ab.title = "Accounts (" + (W.profile || "") + ")";
-      ab.setAttribute("aria-label", ab.title);
+      ab.title = nameOf(W.profile);
+      ab.setAttribute("aria-label", "Switch account, now " + ab.title);
       ab.onclick = () => {
-        show(box.hidden);
-        if (!box.hidden) box.scrollTop = accLabel.offsetTop - 12;
+        show(false);
+        const others = (W.accounts || []).filter(n => n !== W.profile);
+        if (others.length === 1) switchTo(others[0]); else chooser();
       };
       document.body.append(ab);
     }
@@ -389,13 +475,15 @@
         const b = document.getElementById("war-panel"), g = document.getElementById("war-gear");
         if (b) b.hidden = true;
         if (g) g.setAttribute("aria-expanded", "false");
+        const m = document.getElementById("war-pick");
+        if (m) m.remove();
       };
       document.addEventListener("pointerdown", e => {
-        if (!e.target.closest || !e.target.closest("#war-panel, #war-gear, #war-acc")) shut();
+        if (!e.target.closest || !e.target.closest("#war-panel, #war-gear, #war-acc, #war-pick")) shut();
       }, true);
       document.addEventListener("keydown", e => {
         const b = document.getElementById("war-panel");
-        if (e.key === "Escape" && b && !b.hidden) { e.stopPropagation(); shut(); }
+        if (e.key === "Escape" && ((b && !b.hidden) || document.getElementById("war-pick"))) { e.stopPropagation(); shut(); }
       }, true);
     }
   }
@@ -420,5 +508,5 @@
     apply();
     new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }, { once: true });
-  setInterval(() => { panel(); if (!(window.__WAR && window.__WAR.native)) logo(); }, 800);
+  setInterval(() => { panel(); syncName(); if (!(window.__WAR && window.__WAR.native)) logo(); }, 800);
 })();

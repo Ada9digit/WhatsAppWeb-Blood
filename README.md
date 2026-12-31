@@ -46,12 +46,12 @@ Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood`. To remove everything, 
 
 ## The menu
 
-The logo button on the left rail opens it; the round initial below it jumps to the account list.
+The logo button on the left rail opens the settings. The round initial below it switches account: with two accounts it changes straight to the other one, with three or more it asks which. It shows the account's WhatsApp name (an account not opened since this version keeps its folder name until you open it once). Links open in your default browser.
 
 | Section | What it does |
 |---|---|
 | **Blur** | Contact names, photos, images and videos, message previews, the open chat, camera background (applies when a call starts) |
-| **Calls** | The call opens in its own window. "Always on top" and "Frameless" (drag the top strip) are on by default and apply live. Camera, microphone and notifications are allowed without asking each time |
+| **Calls** | The call opens in its own window. "Always on top" and "Frameless" (drag the top strip, close with the red X at the top right) are on by default and apply live. Camera, microphone and notifications are allowed without asking each time |
 | **Accounts** | Switch account (closes the current one), add one, open the folder |
 | **App** | Reload, version, check and update now |
 

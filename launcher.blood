@@ -33,10 +33,18 @@ fn config_js(profile: str, native: bool) -> str needs { std.sys.Env, std.sys.Fs,
     let names = parse_profiles(t)
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
+    let saved = try { std.sys.Fs.read_text(names_file())? } catch { _ => "" }
+    let known = ""
+    for id in names {
+        let n = name_in(saved.clone(), id.clone())
+        if n.len() > 0u64 { known = "${known}${if known.len() > 0u64 { "," } else { "" }}\"${id}\":\"${n}\"" }
+    }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
-    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"names\":{${known}},\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
     cfg
 }
+
+fn names_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "names.txt") }
 
 fn calltop_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "calltop.txt") }
 
@@ -108,6 +116,20 @@ pub fn handle_url(url: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.
     if rest.starts_with("account/") {
         let c = clean_profile(rest[8u64..rest.len()].clone())
         if c is .Some(n) { return launch(n) }
+        return 2u8
+    }
+    if rest.starts_with("name/") {
+        let tail = url[23u64..url.len()].clone()
+        let parts = tail.split("/")
+        if parts.len() != 2u64 { return 2u8 }
+        let c = clean_profile(percent_decode(parts[0].clone()))
+        let shown = clean_display_name(percent_decode(parts[1].clone()))
+        if c is .Some(id) && shown.len() > 0u64 {
+            try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
+            let t = try { std.sys.Fs.read_text(names_file())? } catch { _ => "" }
+            try { std.sys.write_text(names_file(), set_name(t, id, shown))? } catch { _ => return 2u8 }
+            return 0u8
+        }
         return 2u8
     }
     if rest == "add" {

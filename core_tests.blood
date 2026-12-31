@@ -70,3 +70,15 @@ test "update info and decisions" {
     assert decide(.Some("0123456789ABCDEF0123456789ABCDEF01234567"), s.clone(), h.clone()) is .Current
     assert decide(.Some("ffffffffffffffffffffffffffffffffffffffff"), s.clone(), h.clone()) is .Newer { .. }
 }
+
+test "account names" {
+    assert percent_decode("Ani%20W%C3%A9%2F") == "Ani W\u{e9}/"
+    assert percent_decode("100%") == "100%"
+    assert clean_display_name(" A\"n<i>\\ ") == "Ani"
+    let t = set_name("", "default", "Ani")
+    let u = set_name(t, "Account 2", "Budi")
+    assert name_in(u.clone(), "default") == "Ani"
+    assert name_in(u.clone(), "Account 2") == "Budi"
+    assert name_in(set_name(u, "default", "Cici"), "default") == "Cici"
+    assert name_in("", "default") == ""
+}

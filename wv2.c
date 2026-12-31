@@ -81,6 +81,27 @@ static void tune(ICoreWebView2 *wv, int native_drag) {
 
 static ICoreWebView2NavigationStartingEventHandler nav_handler;   /* defined below; menu links in the call window too */
 
+/* ---------------- links ---------------- */
+/* 1 when `uri` is http(s) and its host is `base` or a subdomain of it (`sub` = 1), or exactly `base` (`sub` = 0). */
+static int web_host_is(LPCWSTR uri, LPCWSTR base, int sub) {
+    LPCWSTR a;
+    if (_wcsnicmp(uri, L"https://", 8) == 0) a = uri + 8;
+    else if (_wcsnicmp(uri, L"http://", 7) == 0) a = uri + 7;
+    else return 0;
+    size_t n = wcscspn(a, L"/?#\\");
+    for (size_t i = n; i > 0; i--) if (a[i - 1] == L'@') { a += i; n -= i; break; }
+    for (size_t i = 0; i < n; i++) if (a[i] == L':') { n = i; break; }
+    size_t k = wcslen(base);
+    if (n == k) return _wcsnicmp(a, base, k) == 0;
+    return sub && n > k && a[n - k - 1] == L'.' && _wcsnicmp(a + n - k, base, k) == 0;
+}
+static int is_web(LPCWSTR u) { return _wcsnicmp(u, L"https://", 8) == 0 || _wcsnicmp(u, L"http://", 7) == 0; }
+
+/* Only web and mail links are ever handed to Windows: a chat message must not be able to start anything else. */
+static void open_outside(LPCWSTR uri) {
+    if (is_web(uri) || _wcsnicmp(uri, L"mailto:", 7) == 0) ShellExecuteW(NULL, L"open", uri, NULL, NULL, SW_SHOWNORMAL);
+}
+
 /* ---------------- call window ---------------- */
 typedef struct Pop {
     HWND hwnd;
@@ -90,6 +111,7 @@ typedef struct Pop {
     ICoreWebView2NewWindowRequestedEventArgs *args;
     int top, frameless, ticks, moving, sizing, w, h;
     void *ctl_handler, *close_handler;
+    HWND xbtn;
 } Pop;
 
 typedef struct { ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl *lpVtbl; Pop *p; } PopCtl;
@@ -97,6 +119,55 @@ typedef struct { ICoreWebView2WindowCloseRequestedEventHandlerVtbl *lpVtbl; Pop 
 
 #define CALL_FRAMELESS (WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_SYSMENU)
 #define CALL_FRAMED (WS_OVERLAPPEDWINDOW)
+
+/* A frameless window has no X, and the page can draw over anything inside it, so the X is a small window of our
+ * own, owned by the call window (Windows keeps owned windows above their owner) and moved along with it. */
+static int x_size(HWND h) {
+    HDC dc = GetDC(h);
+    int dpi = dc ? GetDeviceCaps(dc, LOGPIXELSX) : 96;
+    if (dc) ReleaseDC(h, dc);
+    return MulDiv(32, dpi, 96);
+}
+static void x_place(Pop *p) {
+    if (!p->xbtn) return;
+    if (!p->frameless || IsIconic(p->hwnd) || !IsWindowVisible(p->hwnd)) { ShowWindow(p->xbtn, SW_HIDE); return; }
+    RECT r; GetClientRect(p->hwnd, &r);
+    int n = x_size(p->hwnd);
+    POINT at = { r.right - n - n / 4, n / 4 };
+    ClientToScreen(p->hwnd, &at);
+    SetWindowPos(p->xbtn, p->top ? HWND_TOPMOST : HWND_TOP, at.x, at.y, n, n, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+static LRESULT CALLBACK x_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_LBUTTONUP: PostMessageW(GetWindow(h, GW_OWNER), WM_CLOSE, 0, 0); return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
+        RECT r; GetClientRect(h, &r);
+        HBRUSH red = CreateSolidBrush(RGB(232, 17, 35));
+        FillRect(dc, &r, red);
+        DeleteObject(red);
+        HPEN pen = CreatePen(PS_SOLID, r.right / 12 + 1, RGB(255, 255, 255));
+        HGDIOBJ old = SelectObject(dc, pen);
+        int a = r.right / 3, b = r.right - a;
+        MoveToEx(dc, a, a, NULL); LineTo(dc, b, b);
+        MoveToEx(dc, b, a, NULL); LineTo(dc, a, b);
+        SelectObject(dc, old);
+        DeleteObject(pen);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+static void x_create(Pop *p) {
+    int n = x_size(p->hwnd);
+    p->xbtn = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"WhatsAppWebBloodClose", L"Close call", WS_POPUP,
+                              0, 0, n, n, p->hwnd, NULL, g_inst, NULL);
+    if (!p->xbtn) return;
+    SetWindowRgn(p->xbtn, CreateEllipticRgn(0, 0, n + 1, n + 1), TRUE);
+    x_place(p);
+}
 
 static void pop_fit(Pop *p) {
     if (!p->ctl) return;
@@ -115,13 +186,15 @@ static void pop_apply_flags(Pop *p) {
         SetWindowPos(p->hwnd, NULL, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         p->frameless = fl;
         pop_fit(p);
+        x_place(p);
     }
 }
 
 static LRESULT CALLBACK call_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     Pop *p = (Pop *)GetWindowLongPtrW(h, GWLP_USERDATA);
     switch (m) {
-    case WM_SIZE: if (p) pop_fit(p); return 0;
+    case WM_SIZE: if (p) { pop_fit(p); x_place(p); } return 0;
+    case WM_MOVE: if (p) x_place(p); break;
     case WM_TIMER:
         if (p) {
             if (++p->ticks % 25 == 0) { pop_apply_flags(p); apply_theme(h); }
@@ -144,6 +217,7 @@ static LRESULT CALLBACK call_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_CLOSE: DestroyWindow(h); return 0;
     case WM_DESTROY:
         KillTimer(h, 1);
+        if (p) p->xbtn = NULL;   /* owned windows are destroyed with their owner */
         if (p && p->ctl) { ICoreWebView2Controller_Close(p->ctl); p->ctl = NULL; }
         return 0;
     }
@@ -190,6 +264,17 @@ static ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl pop_ctl_vtb
 HANDLER_BASICS(ICoreWebView2NewWindowRequestedEventHandler)
 static HRESULT STDMETHODCALLTYPE new_window(ICoreWebView2NewWindowRequestedEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NewWindowRequestedEventArgs *args) {
     (void)This; (void)sender;
+    LPWSTR uri = NULL;
+    if (SUCCEEDED(ICoreWebView2NewWindowRequestedEventArgs_get_Uri(args, &uri)) && uri) {
+        int ours = uri[0] == 0 || _wcsnicmp(uri, L"about:", 6) == 0 || _wcsnicmp(uri, L"blob:", 5) == 0 ||
+                   _wcsnicmp(uri, L"data:", 5) == 0 || web_host_is(uri, L"web.whatsapp.com", 0);
+        if (!ours) {
+            ICoreWebView2NewWindowRequestedEventArgs_put_Handled(args, TRUE);
+            open_outside(uri);
+        }
+        CoTaskMemFree(uri);
+        if (!ours) return S_OK;
+    }
     Pop *p = (Pop *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(Pop));
     p->args = args;
     ICoreWebView2NewWindowRequestedEventArgs_AddRef(args);
@@ -204,6 +289,7 @@ static HRESULT STDMETHODCALLTYPE new_window(ICoreWebView2NewWindowRequestedEvent
     if (!p->hwnd) { ICoreWebView2Deferral_Complete(p->def); return S_OK; }
     SetWindowLongPtrW(p->hwnd, GWLP_USERDATA, (LONG_PTR)p);
     apply_theme(p->hwnd);
+    x_create(p);
     if (g_icon) { SendMessageW(p->hwnd, WM_SETICON, ICON_BIG, (LPARAM)g_icon); SendMessageW(p->hwnd, WM_SETICON, ICON_SMALL, (LPARAM)g_icon); }
     PopCtl *pc = (PopCtl *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(PopCtl));
     pc->lpVtbl = &pop_ctl_vtbl; pc->p = p;
@@ -272,13 +358,24 @@ static void switch_account(LPCWSTR uri) {
 /* menu links: whatsappweb-blood:... are cancelled here and opened through Windows (our registered link type) */
 HANDLER_BASICS(ICoreWebView2NavigationStartingEventHandler)
 static HRESULT STDMETHODCALLTYPE nav_start(ICoreWebView2NavigationStartingEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NavigationStartingEventArgs *args) {
-    (void)This; (void)sender;
+    (void)This;
     LPWSTR uri = NULL;
     if (SUCCEEDED(ICoreWebView2NavigationStartingEventArgs_get_Uri(args, &uri)) && uri) {
+        if (is_web(uri) && !web_host_is(uri, L"whatsapp.com", 1) && !web_host_is(uri, L"whatsapp.net", 1)) {
+            ICoreWebView2NavigationStartingEventArgs_put_Cancel(args, TRUE);
+            open_outside(uri);
+            if (sender != g_wv) {   /* a window opened only to carry the link: close the empty shell */
+                LPWSTR at = NULL;
+                if (SUCCEEDED(ICoreWebView2_get_Source(sender, &at)) && at) {
+                    if (at[0] == 0 || _wcsicmp(at, L"about:blank") == 0) ICoreWebView2_ExecuteScript(sender, L"window.close()", NULL);
+                    CoTaskMemFree(at);
+                }
+            }
+        }
         if (_wcsnicmp(uri, L"whatsappweb-blood:", 18) == 0) {
             ICoreWebView2NavigationStartingEventArgs_put_Cancel(args, TRUE);
             if (_wcsnicmp(uri + 18, L"account/", 8) == 0 || _wcsicmp(uri + 18, L"add") == 0) switch_account(uri);
-            else ShellExecuteW(NULL, L"open", uri, NULL, NULL, SW_SHOWNORMAL);
+            else ShellExecuteW(NULL, L"open", uri, NULL, NULL, _wcsnicmp(uri + 18, L"name/", 5) == 0 ? SW_HIDE : SW_SHOWNORMAL);
         }
         CoTaskMemFree(uri);
     }
@@ -395,6 +492,12 @@ int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t ic
     cc.hIcon = g_icon;
     cc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     if (!RegisterClassW(&cc)) return -2;
+    WNDCLASSW xc = {0};
+    xc.lpfnWndProc = x_proc;
+    xc.hInstance = g_inst;
+    xc.lpszClassName = L"WhatsAppWebBloodClose";
+    xc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_HAND);
+    if (!RegisterClassW(&xc)) return -2;
     g_hwnd = CreateWindowExW(0, wc.lpszClassName, wt, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 1000, 720, NULL, NULL, g_inst, NULL);
     if (!g_hwnd) return -3;
     apply_theme(g_hwnd);

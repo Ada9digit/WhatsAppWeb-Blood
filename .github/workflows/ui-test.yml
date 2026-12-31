@@ -1,0 +1,50 @@
+name: ui-test
+# Run by hand from the Actions tab; the log and pictures are attached to the run.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Blood
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
+          ./install.ps1 -Version 0.0.26
+          "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
+      - name: WebView2 header and loader
+        run: |
+          curl -fsSL -o wv2pkg.zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2739.15
+          mkdir -p third_party/webview2
+          python -c "
+          import zipfile
+          z = zipfile.ZipFile('wv2pkg.zip')
+          open('third_party/webview2/WebView2.h', 'wb').write(z.read('build/native/include/WebView2.h'))
+          open('WebView2Loader.dll', 'wb').write(z.read('build/native/x64/WebView2Loader.dll'))
+          "
+          python tools/gen_iids.py
+      - name: Build (test build only, with a debugging port)
+        run: |
+          blood build
+      - name: Drive the real window
+        shell: pwsh
+        run: |
+          New-Item -Force -Path HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments | Out-Null
+          New-ItemProperty -Force -Path HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments -Name whatsapprs.exe -Value "--remote-debugging-port=9222 --remote-allow-origins=*" | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          pip install websocket-client pillow
+          Set-ItemProperty -Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize -Name AppsUseLightTheme -Value 0 -Type DWord
+          python uitest/drive.py
+          python uitest/shots.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-test
+          path: uitest/out

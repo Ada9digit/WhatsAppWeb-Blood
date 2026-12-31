@@ -11,7 +11,10 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License MIT">
 </p>
 
-<p align="center"><img src="docs/app-window.png" width="860" alt="WhatsAppWeb-Blood with the settings menu open and chats blurred"></p>
+<p align="center"><img src="docs/app-window.png" width="860" alt="WhatsAppWeb-Blood with the settings menu open"></p>
+<p align="center"><sub>Pictures come from an automated test run with made-up account names; the QR code is blurred on purpose.</sub></p>
+
+**Contents:** [Why](#why) · [Install](#install-windows-1011) · [First sign-in](#first-sign-in) · [Use](#use) · [The buttons](#the-buttons) · [The menu](#the-menu) · [Accounts](#accounts) · [Calls](#calls) · [Your data](#your-data) · [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) · [Honest notes](#honest-notes) · [Build](#build)
 
 ## Why
 
@@ -32,6 +35,12 @@ mkdir "%USERPROFILE%\WhatsAppWeb-Blood" & cd /d "%USERPROFILE%\WhatsAppWeb-Blood
 
 Needs the WebView2 Runtime (part of Windows 11 and of current Windows 10). `WhatsAppWeb-Blood.exe doctor` says what is missing. Linux and macOS are not supported.
 
+## First sign-in
+
+1. Start the program. The WhatsApp Web sign-in page opens with a QR code.
+2. On your phone open WhatsApp, then **Linked devices**, then **Link a device**, and scan the code. "Log in with phone number" on the page also works.
+3. Leave "Stay logged in on this browser" ticked. The sign-in is kept for the next start.
+
 ## Use
 
 ```
@@ -39,23 +48,67 @@ WhatsAppWeb-Blood                        start (default account)
 WhatsAppWeb-Blood --profile "Account 2"  start another account, with its own sign-in
 WhatsAppWeb-Blood update                 check for a newer build and install it (SHA-256 checked)
 WhatsAppWeb-Blood version                commit this build comes from
+WhatsAppWeb-Blood shortcut               put a desktop shortcut with the logo
+WhatsAppWeb-Blood profiles               list the added accounts
 WhatsAppWeb-Blood doctor                 what is installed, where the data is
 ```
 
 Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood`. To remove everything, delete that folder and the program.
 
-## The menu
+## The buttons
 
-The logo button on the left rail opens the settings. The round initial below it switches account: with two accounts it changes straight to the other one, with three or more it asks which. It shows the account's WhatsApp name (an account not opened since this version keeps its folder name until you open it once). Links open in your default browser. The download arrow above the logo shows your downloaded files.
+Three round buttons sit at the bottom left, over WhatsApp Web:
+
+| Button | What it does |
+|---|---|
+| **Download arrow** (top) | Shows your downloaded files |
+| **Logo** (middle) | Opens and closes the settings |
+| **Initial** (bottom) | Switches account. With one account it offers to add one, with two it switches straight to the other, with three or more it asks which. It never opens the settings |
+
+Links in your chats open in your default browser, not inside the app.
+
+## The menu
 
 | Section | What it does |
 |---|---|
-| **Blur** | Contact names, photos, images and videos, message previews, the open chat, camera background (applies when a call starts) |
-| **Calls** | The call opens in its own window. "Always on top" and "Frameless" (drag the top strip, close with the red X at the top right) are on by default and apply live. Camera, microphone and notifications are allowed without asking each time |
-| **Accounts** | Switch account (closes the current one), add one, open the folder |
-| **App** | Reload, version, check and update now |
+| **Privacy** | "Blur everything" turns all five blurs on or off at once |
+| **Blur** | Contact names, contact photos, images and videos, message previews, messages in the open chat. Hover to read or peek |
+| **Calls** | Blur camera background (applies when a call starts), keep the call window on top, frameless call window |
+| **Accounts** | Switch account, add one, open the data folder |
+| **App** | Reload, About (version), Check for update |
 
-The menu links use a `whatsappweb-blood:` link type registered for the current user (no admin needed).
+The menu follows the light or dark theme of WhatsApp. Its actions use a `whatsappweb-blood:` link type registered for the current user (no admin needed).
+
+## Accounts
+
+<p align="center"><img src="docs/accounts.png" width="620" alt="Choosing between accounts"></p>
+
+- Add one with **Add account** in the menu, or start `WhatsAppWeb-Blood --profile "Name"`.
+- Each account keeps its own sign-in in its own folder. Switching closes the current window, so one account runs at a time and does not receive messages while another is open.
+- The button and the list show each account's WhatsApp name. An account you have not opened yet keeps its folder name ("Account 2") until you open it once.
+
+## Calls
+
+A call opens in its own window. By default it stays on top of other windows and has no title bar: drag it by the top strip to any edge, even partly off the screen, and close it with the red X at the top right. Both options can be turned off in the menu and apply at once. Camera, microphone and notifications are allowed without asking each time.
+
+## Your data
+
+Everything is in `%LOCALAPPDATA%\WhatsAppWeb-Blood`: one `edge-*` folder per account (your sign-in), the list of accounts and their names, your call window settings, and `launch.log`. Nothing is sent anywhere by the program apart from the update check on GitHub (and the icon download for the shortcut).
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| Nothing happens on start | Run `WhatsAppWeb-Blood.exe doctor`, then look at `launch.log` |
+| "WebView2Loader.dll is missing" | Run the install line again; the two files must be in the same folder |
+| "WebView2 Runtime is not installed" | Install it from [Microsoft](https://go.microsoft.com/fwlink/p/?LinkId=2124703) |
+| A menu button does nothing | Start the program once from its folder: that re-registers the link type |
+| Update fails | Check the internet connection. Nothing is replaced unless the SHA-256 matches |
+| Button shows "Account 2" instead of a name | Open that account once |
+
+## Uninstall
+
+Close the program, then delete `%USERPROFILE%\WhatsAppWeb-Blood` (program), `%LOCALAPPDATA%\WhatsAppWeb-Blood` (accounts and settings; this signs you out) and the desktop shortcut.
 
 ## Honest notes
 
@@ -71,6 +124,14 @@ The menu links use a `whatsappweb-blood:` link type registered for the current u
 Older builds started a browser and wrote a browser extension and helper scripts. They are not needed now. Close the program, then delete `extension`, `extension-*`, `*.ps1`, `helper.ver` and `top-error.txt` in `%LOCALAPPDATA%\WhatsAppWeb-Blood`, and any old test folders with the program. Keep the `edge-*` folders: they hold your WhatsApp sign-in. If you once set `WA_BROWSER`, it is no longer used (remove it with `reg delete HKCU\Environment /v WA_BROWSER /f`). Starting the new program once re-registers the menu link type to its own folder.
 
 ## Build
+
+| File | What is in it |
+|---|---|
+| `main.blood`, `launcher.blood` | Command line, accounts, updates, shortcut |
+| `core.blood`, `core_tests.blood` | Pure logic and its tests |
+| `wv2.c`, `wv2.blood` | The WebView2 window and call window |
+| `extension/war.js` | Buttons, menu and blur inside the page (after editing: `python tools/gen_ext.py`) |
+| `uitest/` | Drives the real window on a Windows runner (Actions, "ui-test", run by hand) |
 
 `blood build` (Blood 0.0.26), tests with `blood test`. CI (Windows) downloads the WebView2 header and loader from the Microsoft.Web.WebView2 NuGet package, builds, puts the logo into the program, and commits the program, `WebView2Loader.dll` and an `.info` checksum file into `app/bin/`; the `update` command reads those. The earlier Rust version is in the history, last at commit `13c3e70`.
 

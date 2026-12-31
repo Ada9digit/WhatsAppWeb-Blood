@@ -46,7 +46,7 @@ Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood`. To remove everything, 
 
 ## The menu
 
-The logo button on the left rail opens the settings. The round initial below it switches account: with two accounts it changes straight to the other one, with three or more it asks which. It shows the account's WhatsApp name (an account not opened since this version keeps its folder name until you open it once). Links open in your default browser.
+The logo button on the left rail opens the settings. The round initial below it switches account: with two accounts it changes straight to the other one, with three or more it asks which. It shows the account's WhatsApp name (an account not opened since this version keeps its folder name until you open it once). Links open in your default browser. The download arrow above the logo shows your downloaded files.
 
 | Section | What it does |
 |---|---|

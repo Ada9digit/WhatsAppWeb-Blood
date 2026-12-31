@@ -355,6 +355,20 @@ static void switch_account(LPCWSTR uri) {
     if (ShellExecuteExW(&sx)) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
 }
 
+/* The download list is WebView2's own: every file with open and show-in-folder. A second press closes it. */
+static void show_downloads(ICoreWebView2 *wv) {
+    ICoreWebView2_9 *w9 = NULL;
+    if (wv && SUCCEEDED(ICoreWebView2_QueryInterface(wv, &WV2_IID_WebView9, (void **)&w9)) && w9) {
+        BOOL open = FALSE;
+        ICoreWebView2_9_get_IsDefaultDownloadDialogOpen(w9, &open);
+        if (open) ICoreWebView2_9_CloseDefaultDownloadDialog(w9);
+        else ICoreWebView2_9_OpenDefaultDownloadDialog(w9);
+        ICoreWebView2_9_Release(w9);
+    } else {
+        MessageBoxW(g_hwnd, L"This WebView2 Runtime is too old to list downloads. Your files are in the Downloads folder.", L"WhatsAppWeb-Blood", MB_ICONINFORMATION);
+    }
+}
+
 /* menu links: whatsappweb-blood:... are cancelled here and opened through Windows (our registered link type) */
 HANDLER_BASICS(ICoreWebView2NavigationStartingEventHandler)
 static HRESULT STDMETHODCALLTYPE nav_start(ICoreWebView2NavigationStartingEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NavigationStartingEventArgs *args) {
@@ -374,7 +388,8 @@ static HRESULT STDMETHODCALLTYPE nav_start(ICoreWebView2NavigationStartingEventH
         }
         if (_wcsnicmp(uri, L"whatsappweb-blood:", 18) == 0) {
             ICoreWebView2NavigationStartingEventArgs_put_Cancel(args, TRUE);
-            if (_wcsnicmp(uri + 18, L"account/", 8) == 0 || _wcsicmp(uri + 18, L"add") == 0) switch_account(uri);
+            if (_wcsicmp(uri + 18, L"downloads") == 0) show_downloads(sender);
+            else if (_wcsnicmp(uri + 18, L"account/", 8) == 0 || _wcsicmp(uri + 18, L"add") == 0) switch_account(uri);
             else ShellExecuteW(NULL, L"open", uri, NULL, NULL, _wcsnicmp(uri + 18, L"name/", 5) == 0 ? SW_HIDE : SW_SHOWNORMAL);
         }
         CoTaskMemFree(uri);

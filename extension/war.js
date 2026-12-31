@@ -156,6 +156,10 @@
     #war-pick button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:7px 10px 7px 7px;border-radius:16px;cursor:pointer}
     #war-pick button:hover,#war-pick button:focus-visible{background:var(--track)}
     #war-pick .war-av{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;background:var(--track);text-transform:uppercase;flex:none}
+    #war-dl{position:fixed;left:13px;bottom:196px;width:38px;height:38px;z-index:2147483647;display:grid;place-items:center;border:0;padding:0;margin:0;border-radius:19px;background:#006c47;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:transform .35s cubic-bezier(.34,1.8,.5,1),border-radius .25s}
+    #war-dl:hover{transform:scale(1.1);border-radius:13px}
+    #war-dl:focus-visible{outline:2px solid #f5a623;outline-offset:2px}
+    #war-dl svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     #war-panel{--bg:#eef5ef;--card:#ffffff;--on:#161d19;--mut:#526057;--pri:#006c47;--onpri:#ffffff;--tone:#cdebd9;--ontone:#00391f;--out:#718078;--track:#dbe5dd;--acc:#ffddb0;--onacc:#4a2c00;
       position:fixed;left:70px;bottom:8px;width:344px;max-width:calc(100vw - 80px);max-height:calc(100vh - 16px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;z-index:2147483647;padding:12px;border-radius:32px;background:var(--bg);color:var(--on);font:400 13px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;text-align:left;box-shadow:0 18px 50px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.2);transform-origin:bottom left;animation:war-in .42s cubic-bezier(.34,1.45,.5,1)}
     #war-panel.war-dark{--bg:#101713;--card:#1c2620;--on:#e0ebe3;--mut:#9fb0a5;--pri:#4fe09a;--onpri:#003821;--tone:#0f5134;--ontone:#b8f5d2;--out:#83938a;--track:#2e3a33;--acc:#5c3d00;--onacc:#ffddb0}
@@ -203,7 +207,7 @@
     #war-panel .war-btn:hover{border-radius:14px}
     #war-panel .war-btn.war-fill{background:var(--pri);color:var(--onpri);flex-basis:100%}
     @keyframes war-in{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
-    @media (prefers-reduced-motion:reduce){#war-panel,#war-panel *,#war-gear,#war-acc{animation:none!important;transition:none!important}}
+    @media (prefers-reduced-motion:reduce){#war-panel,#war-panel *,#war-gear,#war-acc,#war-dl{animation:none!important;transition:none!important}}
   `;
   const ICONS = {
     contactNames: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 20c1-4 4-6 8-6s7 2 8 6",
@@ -465,6 +469,15 @@
         if (others.length === 1) switchTo(others[0]); else chooser();
       };
       document.body.append(ab);
+    }
+    // Downloads button: the list of downloaded files.
+    if (W.protocol && !window.opener) {
+      const dl = el("button");
+      dl.id = "war-dl"; dl.type = "button"; dl.title = "Downloads";
+      dl.setAttribute("aria-label", dl.title);
+      dl.append(icon("update"));
+      dl.onclick = () => { location.href = "whatsappweb-blood:downloads"; };
+      document.body.append(dl);
     }
     x.onclick = () => show(false);
     document.body.append(box, gear);

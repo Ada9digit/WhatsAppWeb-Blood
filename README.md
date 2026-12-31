@@ -17,8 +17,8 @@
 
 - **A real app, not a browser tab.** Its own window, its own taskbar icon, no browser started or needed. It hosts Microsoft WebView2, the engine already in Windows.
 - **Privacy at a glance.** Blur contact names and photos, images and videos, message previews, the open chat and your camera background. Hover over a blurred item to reveal it.
-- **Several accounts.** Each account has its own sign-in in its own folder; switching from the menu closes the current window, so only one account runs.
-- **A call window you can put anywhere.** Frameless, always on top, not snapped by Windows: drag it to any edge, even partly off the screen.
+- **Several accounts.** Each account has its own sign-in in its own folder; the round account button on the left switches between them and closes the current window, so only one account runs.
+- **A call window you can put anywhere.** Frameless, always on top, not snapped by Windows: drag it to any edge, even partly off the screen. A red X closes it.
 - **Follows Windows.** The title bar is dark or light like your system.
 - **Small and checkable.** One program plus `WebView2Loader.dll`. Updates are checked against a SHA-256 file.
 
@@ -27,7 +27,7 @@
 Open **Command Prompt** (Win+R, type `cmd`) and paste this one line. It makes a `WhatsAppWeb-Blood` folder in your user folder, downloads the program and `WebView2Loader.dll` (they must stay together), and starts it:
 
 ```cmd
-mkdir %USERPROFILE%\WhatsAppWeb-Blood & cd /d %USERPROFILE%\WhatsAppWeb-Blood & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppWeb-Blood.exe & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WebView2Loader.dll & WhatsAppWeb-Blood.exe
+mkdir "%USERPROFILE%\WhatsAppWeb-Blood" & cd /d "%USERPROFILE%\WhatsAppWeb-Blood" & curl.exe -f -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppWeb-Blood.exe && curl.exe -f -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WebView2Loader.dll && WhatsAppWeb-Blood.exe
 ```
 
 Needs the WebView2 Runtime (part of Windows 11 and of current Windows 10). `WhatsAppWeb-Blood.exe doctor` says what is missing. Linux and macOS are not supported.
@@ -60,10 +60,10 @@ The menu links use a `whatsappweb-blood:` link type registered for the current u
 ## Honest notes
 
 - **An unofficial wrapper.** Not made by, affiliated with or endorsed by WhatsApp or Meta. "WhatsApp" is their trademark.
-- **It reads nothing.** A small page script (`extension/war.js`) adds the menu and the blur; it stores settings only on your computer and sends nothing anywhere.
+- **What it reads.** A small page script (`extension/war.js`) adds the buttons and the blur. It reads your own account name (or number) to label the account button. That and the settings are stored only on your computer; the script sends nothing anywhere.
 - **No ban guarantee.** It loads the official web client and automates nothing, which keeps the risk low, but nobody can promise an account will never be restricted. Do not use it with bots or bulk-messaging tools.
 - **Memory.** WhatsApp Web itself is heavy: expect roughly 0.7 to 1 GB while the window is open, most of it the page's own process. The program asks WebView2 to use less while the window is minimized.
-- **Downloads** go to the default Windows Downloads folder; there is no option to change it. The updater replaces only the program, not `WebView2Loader.dll` (re-run the install line if it ever changes).
+- **Downloads** go to the default Windows Downloads folder; there is no option to change it. The download list can be empty after a restart; the files stay in the folder. The updater replaces only the program, not `WebView2Loader.dll` (re-run the install line if it ever changes).
 - **Pre-alpha toolchain.** Blood 0.0.26 is pre-alpha; the program works around its gaps with a small C file (`wv2.c`) for the window.
 
 ## Coming from an older version

@@ -40,7 +40,7 @@ fn config_js(profile: str, native: bool) -> str needs { std.sys.Env, std.sys.Fs,
         if n.len() > 0u64 { known = "${known}${if known.len() > 0u64 { "," } else { "" }}\"${id}\":\"${n}\"" }
     }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
-    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"names\":{${known}},\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"names\":{${known}},\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }},\"movable\":${if can_migrate() { "true" } else { "false" }}};\n"
     cfg
 }
 
@@ -155,6 +155,7 @@ pub fn handle_url(url: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.
         let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, "start \"\" \"${log_path()}\""))? } catch { _ => return 2u8 }
         return 0u8
     }
+    if rest == "migrate" { return migrate() }
     if rest == "update" || rest == "about" {
         run_with_box(if rest == "update" { "update" } else { "version" })
         return 0u8
@@ -259,9 +260,19 @@ pub fn update() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.
         return 0u8 }
     if lower(BUILD_ID) == src { say("You already have the latest version (${BUILD_ID[0u64..7u64]}).")
         return 0u8 }
-    say("Downloading ${src[0u64..7u64]}...")
     let me = try { std.sys.Process.self_path()? } catch { _ => { say("Cannot find this program.")
         return 1u8 } }
+    if windows() && !folder_writable() {
+        // In Program Files: the same command again as administrator does the work.
+        let _ = elevated(["update"])
+        let now = try { std.sys.Fs.read(me.clone())? } catch { _ => { say("Cannot read the program file.")
+            return 1u8 } }
+        if std.enc.hex_32(std.crypto.sha256(now)) == hash { say("Updated to ${src[0u64..7u64]}. Start WhatsAppWeb-Blood again.")
+            return 0u8 }
+        say("Not updated: administrator permission was refused or the download failed.")
+        return 1u8
+    }
+    say("Downloading ${src[0u64..7u64]}...")
     let np = "${me}.new"
     let d = curl()
     for a in ["-fsSL", "--max-time", "600", "-o", np.clone(), "${RAW_BASE}${name}"] { std.sys.arg(mut d, a) }

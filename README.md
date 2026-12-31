@@ -41,6 +41,10 @@ Needs the WebView2 Runtime (part of Windows 11 and of current Windows 10). `What
 2. On your phone open WhatsApp, then **Linked devices**, then **Link a device**, and scan the code. "Log in with phone number" on the page also works.
 3. Leave "Stay logged in on this browser" ticked. The sign-in is kept for the next start.
 
+## Move to Program Files
+
+In the menu under **App**, press **Move to Program Files**. It copies the program to `C:\Program Files\WhatsAppWeb-Blood` (64-bit), makes Start Menu and desktop shortcuts, deletes the old program files from your user folder, and starts the app again. Windows asks for administrator permission; so does a later update. Your sign-ins stay in `%LOCALAPPDATA%`, so you do not scan the QR code again. Files you added to the old folder yourself are left alone.
+
 ## Use
 
 ```
@@ -108,7 +112,7 @@ Everything is in `%LOCALAPPDATA%\WhatsAppWeb-Blood`: one `edge-*` folder per acc
 
 ## Uninstall
 
-Close the program, then delete `%USERPROFILE%\WhatsAppWeb-Blood` (program), `%LOCALAPPDATA%\WhatsAppWeb-Blood` (accounts and settings; this signs you out) and the desktop shortcut. To remove the menu link type: `reg delete HKCU\Software\Classes\whatsappweb-blood /f`.
+Close the program, then delete `%USERPROFILE%\WhatsAppWeb-Blood` or `C:\Program Files\WhatsAppWeb-Blood` (program), `%LOCALAPPDATA%\WhatsAppWeb-Blood` (accounts and settings; this signs you out) and the desktop shortcut. To remove the menu link type: `reg delete HKCU\Software\Classes\whatsappweb-blood /f`.
 
 ## Honest notes
 
@@ -129,6 +133,7 @@ Older builds started a browser and wrote a browser extension and helper scripts.
 |---|---|
 | `main.blood`, `launcher.blood` | Command line, accounts, updates, shortcut |
 | `core.blood`, `core_tests.blood` | Pure logic and its tests |
+| `install.blood` | Move to Program Files and administrator steps |
 | `wv2.c`, `wv2.blood` | The WebView2 window and call window |
 | `extension/war.js` | Buttons, menu and blur inside the page (after editing: `python tools/gen_ext.py`) |
 | `uitest/` | Drives the real window on a Windows runner (Actions, "ui-test", run by hand) |

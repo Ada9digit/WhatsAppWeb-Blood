@@ -431,6 +431,7 @@
     rl.onclick = e => { e.preventDefault(); location.reload(); };
     app.append(rl);
     if (W.protocol) app.append(action("info", "About", "whatsappweb-blood:about"), action("update", "Check for update", "whatsappweb-blood:update", "war-fill"));
+    if (W.movable) app.append(action("folder", "Move to Program Files", "whatsappweb-blood:migrate", "war-fill"));
     box.append(app);
     refresh();
 

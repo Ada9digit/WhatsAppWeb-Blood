@@ -10,6 +10,8 @@ fn run() -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Proc
     if a.len() > 0u64 && a[0].starts_with("whatsappweb-blood:") { return handle_url(a[0].clone()) }
     if a.len() > 0u64 && a[0] == "host" { return host(profile_from_args(a.view_of())) }
     if a.len() > 0u64 && a[0] == "update" { return update() }
+    if a.len() == 2u64 && a[0] == "install" { return install_from(a[1].clone()) }
+    if a.len() > 0u64 && a[0] == "migrate" { return migrate() }
     if a.len() > 0u64 && a[0] == "shortcut" { return shortcut(true) }
     if a.len() > 0u64 && a[0] == "doctor" { return doctor(profile_from_args(a.view_of())) }
     if a.len() > 0u64 && a[0] == "version" {

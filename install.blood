@@ -1,0 +1,89 @@
+/// Moving the program into `C:\Program Files\SpeechToText-Blood` (64-bit), and doing the things that
+/// need administrator rights once it lives there. Windows asks the person each time.
+namespace whatsapprs
+
+const APP_DIR: str = "WhatsAppWeb-Blood"
+
+fn program_dir() -> str needs { std.sys.Env } {
+    let a = std.sys.Env.var("ProgramW6432")
+    if a is .Some(x) { return std.path.join(x, APP_DIR) }
+    "C:\\Program Files\\${APP_DIR}"
+}
+
+fn slashes(p: str) -> str { p.replace("/", "\\").lower() }
+
+/// True when the button to move makes sense.
+pub fn can_migrate() -> bool needs { std.sys.Env, std.sys.Process } {
+    windows() && slashes(self_dir()) != slashes(program_dir())
+}
+
+fn self_path_or() -> str needs { std.sys.Process } {
+    try { std.sys.Process.self_path()? } catch { _ => "WhatsAppWeb-Blood.exe" }
+}
+
+fn self_dir() -> str needs { std.sys.Process } {
+    let me = self_path_or()
+    let cut: u64 = 0
+    for i in 0..me.len() {
+        if me.byte(i) == 47u8 || me.byte(i) == 92u8 { cut = i }
+    }
+    if cut == 0u64 { "." } else { me[0u64..cut].clone() }
+}
+
+fn quoted(s: str) -> str { "'${s.replace("'", "''")}'" }
+
+fn run_script(script: str) -> u8 needs { std.sys.Process } {
+    let c = std.sys.command("powershell")
+    for a in ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", script.clone()] { std.sys.arg(mut c, a) }
+    let o = try { std.sys.Process.run_status(c)? } catch { _ => return 1u8 }
+    if o.status is .Code { code } { return code }
+    1u8
+}
+
+/// Runs this program again as administrator with `args` and waits. False when refused or failed.
+pub fn elevated(args: Vec<str>) -> bool needs { std.sys.Process } {
+    let list = std.bytes.Bytes.new()
+    for i in 0..args.len() {
+        if i > 0u64 { list.push_str(",") }
+        list.push_str(quoted("\"${args[i]}\""))
+    }
+    let me = quoted(self_path_or())
+    let script = "try { $$p = Start-Process -FilePath ${me} -ArgumentList ${list.to_str() ?? ""} -Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $$p.ExitCode } catch { exit 1 }"
+    run_script(script) == 0u8
+}
+
+/// True when this program may write into its own folder (false in Program Files without rights).
+pub fn folder_writable() -> bool needs { std.sys.Fs, std.sys.Process } {
+    let probe = std.path.join(self_dir(), ".write_test_${std.sys.Process.pid()}")
+    try { std.sys.write_text(probe.clone(), "x")? } catch { _ => return false }
+    try { std.sys.Fs.remove(probe)? } catch { _ => () }
+    true
+}
+
+/// `install SOURCE` (run as administrator): copies the program and its loader, makes the Start Menu shortcut.
+pub fn install_from(src: str) -> u8 needs { std.sys.Env, std.sys.Process } {
+    let head = "$$ErrorActionPreference = 'Stop'; $$src = ${quoted(src.clone())}; $$dst = ${quoted(program_dir())}; "
+    let copy = "New-Item -ItemType Directory -Force -Path $$dst | Out-Null; foreach ($$n in 'WhatsAppWeb-Blood.exe','WebView2Loader.dll') { Copy-Item -LiteralPath (Join-Path $$src $$n) -Destination $$dst -Force }; "
+    let links = "$$w = New-Object -ComObject WScript.Shell; foreach ($$where in 'CommonPrograms','CommonDesktopDirectory') { $$l = $$w.CreateShortcut((Join-Path ([Environment]::GetFolderPath($$where)) 'WhatsAppWeb-Blood.lnk')); $$l.TargetPath = (Join-Path $$dst 'WhatsAppWeb-Blood.exe'); $$l.WorkingDirectory = $$dst; $$l.Save() }"
+    run_script("${head}${copy}${links}")
+}
+
+/// "Move to Program Files" in the menu. Sign-ins stay in %LOCALAPPDATA%, so nobody is signed out.
+pub fn migrate() -> u8 needs { std.sys.Env, std.sys.Process } {
+    let src = self_dir()
+    if !elevated(["install", src.clone()]) {
+        let _ = run_script("Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show('Not moved: administrator permission was refused or the copy failed.', 'WhatsAppWeb-Blood')")
+        return 1u8
+    }
+    // Without rights again: close the old window, remove the old files and start the new program.
+    let head = "$$src = ${quoted(src)}; $$dst = ${quoted(program_dir())}; "
+    let close = "$$old = Join-Path $$src 'WhatsAppWeb-Blood.exe'; Start-Sleep -Seconds 1; $$p = @(Get-Process -Name 'WhatsAppWeb-Blood' -ErrorAction SilentlyContinue | Where-Object { $$_.Path -eq $$old -and $$_.Id -ne ${std.sys.Process.pid()} }); $$p | ForEach-Object { [void]$$_.CloseMainWindow() }; Start-Sleep -Seconds 3; $$p | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; "
+    let clean = "foreach ($$n in 'WhatsAppWeb-Blood.exe','WebView2Loader.dll','WhatsAppWeb-Blood.exe.old') { $$f = Join-Path $$src $$n; for ($$i = 0; $$i -lt 10 -and (Test-Path -LiteralPath $$f); $$i++) { Remove-Item -LiteralPath $$f -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 } }; if (-not (Get-ChildItem -LiteralPath $$src -Force)) { Remove-Item -LiteralPath $$src -Force -ErrorAction SilentlyContinue }; "
+    // The person's own desktop shortcut pointed at the old place; the shared one replaces it.
+    let links = "$$mine = Join-Path ([Environment]::GetFolderPath('Desktop')) 'WhatsAppWeb-Blood.lnk'; if (Test-Path -LiteralPath $$mine) { $$w = New-Object -ComObject WScript.Shell; if ($$w.CreateShortcut($$mine).TargetPath -eq $$old) { Remove-Item -LiteralPath $$mine -Force } }; "
+    let start = "Start-Process -FilePath (Join-Path $$dst 'WhatsAppWeb-Blood.exe') -WorkingDirectory $$dst"
+    // A second, independent PowerShell does it, so this handler can exit and let its own file be deleted.
+    // The script travels encoded, which keeps quotes and spaces in folder names intact.
+    let inner = "${head}${close}${clean}${links}${start}"
+    run_script("$$b = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(${quoted(inner)})); Start-Process -FilePath powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$$b")
+}

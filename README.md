@@ -108,7 +108,7 @@ Everything is in `%LOCALAPPDATA%\WhatsAppWeb-Blood`: one `edge-*` folder per acc
 
 ## Uninstall
 
-Close the program, then delete `%USERPROFILE%\WhatsAppWeb-Blood` (program), `%LOCALAPPDATA%\WhatsAppWeb-Blood` (accounts and settings; this signs you out) and the desktop shortcut.
+Close the program, then delete `%USERPROFILE%\WhatsAppWeb-Blood` (program), `%LOCALAPPDATA%\WhatsAppWeb-Blood` (accounts and settings; this signs you out) and the desktop shortcut. To remove the menu link type: `reg delete HKCU\Software\Classes\whatsappweb-blood /f`.
 
 ## Honest notes
 
